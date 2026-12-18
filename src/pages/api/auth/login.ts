@@ -1,5 +1,6 @@
 import { sql } from "@vercel/postgres";
-import { Participant, Event } from "@/helpers/types";
+import { Event } from "@/helpers/types";
+import { LoginCandidate, pickParticipantsForLogin } from "@/helpers/login";
 
 interface IRequest {
     method: string;
@@ -25,12 +26,15 @@ export default async function handler(req: IRequest, res: IResponse) {
         }
 
         try {
-            const { rows: participants } = await sql<Participant>`
-                SELECT * FROM participants 
-                WHERE email = ${email} AND pass = ${pass}
+            // Every registration with this email, in any event (any year).
+            const { rows } = await sql<LoginCandidate>`
+                SELECT id, event_id, pass, admin FROM participants
+                WHERE lower(trim(email)) = lower(trim(${email}))
             `;
 
-            if (participants.length === 0) {
+            const participants = pickParticipantsForLogin(rows, pass);
+
+            if (!participants) {
                 res.status(401).json({ success: false, message: 'Invalid credentials' });
                 return;
             }
